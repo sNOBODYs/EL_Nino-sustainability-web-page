@@ -216,8 +216,8 @@
 
 /* Animated nodes expand around their centers without moving their neighbours. */
 .fp-node {
-  width: 138px;
-  height: 96px;
+  width: var(--bubble-width, 120px);
+  height: var(--bubble-height, 82.8px);
   min-width: 0;
   margin: 0;
   padding: 9px;
@@ -252,37 +252,35 @@
 }
 
 .fp-node-name {
-  font-size: 16px;
+  font-size: clamp(12px, calc(var(--bubble-width, 120px) * 0.09), 18px);
   font-weight: 600;
-  line-height: 1.3;
-}
-
-.fp-node-small-note {
+  line-height: 1.2;
   max-width: 100%;
-  color: var(--fp-muted);
+  overflow-wrap: anywhere;
+}
+
+.fp-node-value {
   font-size: 10px;
-  line-height: 1.1;
+  line-height: 1.2;
+  color: var(--fp-muted);
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
-.fp-node-eyebrow {
-  color: var(--fp-blue);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: 0.08em;
-}
-
-.fp-node--featured {
-  width: 222px;
-  height: 174px;
-  background: #ffd4e9;
+.fp-node--largest {
   border: 2px solid var(--fp-blue);
-  box-shadow: 0 0 0 6px rgba(255, 152, 205, 0.15);
+  box-shadow: 0 0 0 4px rgba(12, 18, 190, 0.08);
 }
 
-.fp-node--featured .fp-node-name {
-  font-size: 28px;
-  font-weight: 600;
+.fp-node--missing {
+  border-style: dashed;
+}
+
+.fp-data-status {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
 }
 
 .fp-node-info {
@@ -290,12 +288,13 @@
   position: absolute;
   inset: 0;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
   align-items: stretch;
   gap: 7px;
   padding: 18px 21px;
   text-align: left;
   box-sizing: border-box;
+  overflow: auto;
   opacity: 0;
   visibility: hidden;
   transform: translateY(7px);
@@ -335,20 +334,80 @@
   color: #595b66;
 }
 
+/* Quality rating is shown only in the expanded bubble. */
+.fp-quality {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 3px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(34, 34, 34, 0.12);
+  flex-shrink: 0;
+}
+
+.fp-quality-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.fp-quality-result {
+  font-size: 12px;
+  color: var(--fp-muted);
+}
+
+.fp-quality-result--good { color: #17653c; }
+.fp-quality-result--decent { color: #88550b; }
+.fp-quality-result--poor { color: #ad3038; }
+
+.fp-quality-scale {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.fp-quality-level {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  line-height: 1.3;
+  color: var(--fp-muted);
+}
+
+.fp-quality-level--good { --quality-color: #17653c; }
+.fp-quality-level--decent { --quality-color: #88550b; }
+.fp-quality-level--poor { --quality-color: #ad3038; }
+
+.fp-quality-bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: #d7d7df;
+}
+
+.fp-quality-level.is-selected {
+  color: var(--quality-color);
+  font-weight: 700;
+}
+
+.fp-quality-level.is-selected .fp-quality-bar {
+  background: var(--quality-color);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .fp-node:hover {
     width: 295px;
-    height: 235px;
+    height: 290px;
     border-radius: 24px;
     background: var(--fp-light);
     border-color: var(--fp-blue);
     box-shadow: 0 18px 50px rgba(12, 18, 80, 0.13);
     z-index: 20;
-  }
-
-  .fp-node--featured:hover {
-    width: 350px;
-    height: 238px;
   }
 
   .fp-node:hover .fp-node-front {
@@ -367,19 +426,13 @@
 .fp-node.is-active,
 .fp-node:focus-visible {
   width: 295px;
-  height: 205px;
+  height: 290px;
   border-radius: 24px;
   background: var(--fp-light);
   border-color: var(--fp-blue);
   box-shadow: 0 18px 50px rgba(12, 18, 80, 0.13);
   z-index: 20;
   outline-offset: 4px;
-}
-
-.fp-node--featured.is-active,
-.fp-node--featured:focus-visible {
-  width: 350px;
-  height: 238px;
 }
 
 .fp-node.is-active .fp-node-front,
@@ -454,36 +507,30 @@
     width: 100%;
   }
 
-  .fp-node,
-  .fp-node--featured {
+  .fp-node {
     position: relative;
     left: auto;
     top: auto;
     transform: none;
-    width: 100%;
-    height: 105px;
-    border-radius: 22px;
+    width: min(100%, var(--bubble-width, 120px));
+    height: var(--bubble-height, 82.8px);
+    border-radius: 999px;
+    align-self: center;
+    justify-self: center;
     flex-shrink: 0;
   }
 
-  .fp-node--featured {
-    height: 150px;
-  }
-
   .fp-node.is-active,
-  .fp-node:focus-visible,
-  .fp-node--featured.is-active,
-  .fp-node--featured:focus-visible {
+  .fp-node:focus-visible {
     width: 100%;
-    height: 235px;
+    height: 290px;
   }
 
   @media (hover: hover) and (pointer: fine) {
 
-    .fp-node:hover,
-    .fp-node--featured:hover {
+    .fp-node:hover {
       width: 100%;
-      height: 235px;
+      height: 290px;
     }
   }
 }
@@ -537,13 +584,8 @@
     gap: 12px;
   }
 
-  .fp-node,
-  .fp-node--featured {
-    min-height: 105px;
-  }
-
   .fp-group--shared .fp-items {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .fp-group--shared .fp-node.is-active,
@@ -559,22 +601,31 @@
 
 
   .fp-node.is-active,
-  .fp-node:focus-visible,
-  .fp-node--featured.is-active,
-  .fp-node--featured:focus-visible {
-    grid-column: span 2;
+  .fp-node:focus-visible {
+    grid-column: 1 / -1;
   }
 
   @media (hover: hover) and (pointer: fine) {
 
-    .fp-node:hover,
-    .fp-node--featured:hover {
-      grid-column: span 2;
+    .fp-node:hover {
+      grid-column: 1 / -1;
     }
   }
 }
 
-@media (max-width: 500px) {
+@media (min-width: 801px) and (max-width: 1050px) {
+  .fp-group--shared .fp-node.is-active,
+  .fp-group--shared .fp-node:focus-visible {
+    grid-column: 1 / -1;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .fp-group--shared .fp-node:hover {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+@media (max-width: 620px) {
   .fp-title-wrap {
     gap: 15px;
   }
@@ -600,29 +651,17 @@
     grid-template-columns: 1fr;
   }
 
-  .fp-node,
-  .fp-node--featured {
-    height: 100px;
-  }
-
-  .fp-node--featured {
-    height: 148px;
-  }
-
   .fp-node.is-active,
-  .fp-node:focus-visible,
-  .fp-node--featured.is-active,
-  .fp-node--featured:focus-visible {
-    grid-column: span 1;
-    height: 235px;
+  .fp-node:focus-visible {
+    grid-column: 1 / -1;
+    height: 290px;
   }
 
   @media (hover: hover) and (pointer: fine) {
 
-    .fp-node:hover,
-    .fp-node--featured:hover {
-      grid-column: span 1;
-      height: 235px;
+    .fp-node:hover {
+      grid-column: 1 / -1;
+      height: 290px;
     }
   }
 }

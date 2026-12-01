@@ -3,9 +3,9 @@ import FootprintMindMap from './FootprintMindMap';
 import EnergyFlow from './EnergyFlow';
 import FAQSection from "./FAQSection";
 import AnnualHighlights from "./AnnualHighlights";
+import LiveServerUsage from "./LiveServerUsage";
 import elninoLogo from "./assets/logo-elnino-black.svg";
 import arrowIcon from "./assets/icon-arrow-up-right.png";
-import serverImage from "./assets/server_image.jpg";
 import cpuIcon from "./assets/cpuImage.png";
 import './App.css'
 
@@ -160,20 +160,15 @@ function App() {
         </div>
         <div className="hero-section-api-image">
           <div className="hero-api-top">
-            <div className="hero-api-elipse">
+            <div className="hero-api-elipse" aria-hidden="true">
               <span className="elipse-marked"></span>
               <span className="elipse-unmarked"></span>
               <span className="elipse-unmarked"></span>
             </div>
-            <p>CURRENT_SERVER_NODE_01</p>
+            <p>SERVER MONITORING : CPU USAGE
+            </p>
           </div>
-          <img src={serverImage} alt="Server Image" />
-          <div className="hero-api-bottom">
-            <p className="hero-api-bottom-status">GRID STATUS:</p>
-            <div className="hero-api-sticker">
-              <p className="hero-api-bottom-answer">100% ENERGY ACOUNTED</p>
-            </div>
-          </div>
+          <LiveServerUsage />
         </div>
       </div>
       <div className="separator" aria-hidden="true">
@@ -243,9 +238,11 @@ function App() {
           </h2>
 
           <p className="facts-description">
-            No green gloss here. There are two (or more if there is any)
-            major blind spots in typical digital footprint models that
-            we are working on integrating without guessing the data.
+            From our daily journeys to the digital infrastructure
+            we rely on and the offices we work in, we track the
+            environmental impact of our operations. Our goal is
+            to understand where our emissions come from and
+            identify where improvements can be made.
           </p>
 
           <div className="facts-grid">
@@ -253,16 +250,16 @@ function App() {
               <h3>3</h3>
               <p className="fact-title">Operating Areas Tracked</p>
               <p className="fact-description">
-                Infrastructure, transit, and studio offices.
+                Transport, digital systems, and offices.
               </p>
             </div>
 
             <div className="fact-card">
-              <h3>5</h3>
-              <p className="fact-title">Footprint Categories</p>
+              <h3>9</h3>
+              <p className="fact-title">Footprint Sources Tracked</p>
               <p className="fact-description">
-                Server power, transit, CDN networks,
-                studio heating, fleet charging.
+                Train, car, walking and cycling, AI usage, servers,
+                cloud services, two office locations, and purchased laptops.
               </p>
             </div>
 
