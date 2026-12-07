@@ -210,27 +210,16 @@ function AnnualHighlights() {
 
         const data = await response.json();
 
-        if (Array.isArray(data)) {
-          const validHighlights = data.filter(
-            (item) =>
-              item &&
-              typeof item.title === "string" &&
-              item.title.trim() !== "" &&
-              item.value !== null &&
-              item.value !== undefined &&
-              (typeof item.value === "string" ||
-                (typeof item.value === "number" &&
-                  Number.isFinite(item.value)))
-          );
+        const items = [
+          { id: "total-emissions", title: "Total Emission", value: data.totalEmissionsTonnes, unit: "t CO₂e" },
+          { id: "digital-products", title: "Digital Products", value: data.digitalProducts, unit: "" },
+          { id: "offices", title: "Offices", value: data.offices, unit: "" },
+          { id: "green-energy", title: "Green Energy", value: data.greenEnergyPercent, unit: "%" },
+        ];
 
-          if (validHighlights.length > 0) {
-            setHighlights(validHighlights);
-          } else {
-            setHighlights([]);
-          }
-        } else {
-          setHighlights([]);
-        }
+        setHighlights(
+            items.filter((item) => typeof item.value === "number" && Number.isFinite(item.value))
+        );
       } catch (error) {
         if (error.name !== "AbortError") {
           console.error("Annual Highlights API error:", error);

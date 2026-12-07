@@ -123,11 +123,11 @@ const COMPARISON_ITEMS = [
     decimals: 1,
   },
   {
-    id: 'trainTrips',
-    icon: 'train',
-    unit: 'rail trips',
-    title: 'Amsterdam → Paris',
-    detail: 'One-way passenger train journeys',
+    id: 'laptops',
+    icon: 'laptop',
+    unit: 'laptops',
+    title: 'Laptops produced',
+    detail: 'Manufacturing of new laptops',
     decimals: 0,
   },
   {

@@ -8,7 +8,8 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::{
-    models::emissions::{EmissionsResponse,Comparison},
+    models::emissions::EmissionsResponse,
+    models::comparisons::Comparison,
     services::emissions_service::{EmissionsService}
 };
 

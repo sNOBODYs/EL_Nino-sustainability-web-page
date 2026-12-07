@@ -2,13 +2,20 @@ use axum::{extract::State, http::StatusCode, routing::get, Json, Router};
 use serde_json::{json, Value};
 use sqlx::MySqlPool;
 
-use crate::controllers::emissions_controller;
+use crate::controllers::{emissions_controller, highlights_controller};
 use crate::repositories::emissions_repository::EmissionsRepository;
+use crate::repositories::highlights_repository::HighlightsRepository;
 use crate::services::emissions_service::EmissionsService;
+use crate::services::highlights_service::HighlightsService;
 
 pub fn router(pool: MySqlPool) -> Router {
     let repository = EmissionsRepository::new(pool.clone());
     let emissions_service = EmissionsService::new(repository);
+
+    let highlights_service = HighlightsService::new(
+        HighlightsRepository::new(pool.clone()),
+        emissions_service.clone(),
+    );
 
     // Routes that need the raw pool
     let system_routes = Router::new()
@@ -22,7 +29,13 @@ pub fn router(pool: MySqlPool) -> Router {
         .route("/api/comparisons", get(emissions_controller::get_comparisons))
         .with_state(emissions_service);
 
-    system_routes.merge(emissions_routes)
+    let highlights_routes = Router::new()
+        .route("/api/highlights", get(highlights_controller::get_highlights))
+        .with_state(highlights_service);
+
+    system_routes
+        .merge(emissions_routes)
+        .merge(highlights_routes)
 }
 
 async fn health() -> Json<Value> {
