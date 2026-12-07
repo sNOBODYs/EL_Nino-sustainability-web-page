@@ -1,0 +1,134 @@
+.our-suppliers-content {
+    width: 100%;
+}
+
+.suppliers-map-component {
+    width: 100%;
+    text-align: left;
+    font-family: inherit;
+}
+
+.suppliers-map-frame {
+    position: relative;
+    width: 100%;
+    height: clamp(350px, 42vw, 600px);
+    overflow: hidden;
+    border: 1px solid #dedee6;
+    border-radius: 12px;
+    background: #e9e9ee;
+    box-sizing: border-box;
+}
+
+.suppliers-map-canvas {
+    width: 100%;
+    height: 100%;
+}
+
+.suppliers-map-message {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    right: 16px;
+    margin: 0;
+    padding: 14px;
+    background: #fff;
+    color: #222;
+    font-size: 15px;
+    line-height: 1.5;
+    border-radius: 6px;
+}
+
+.supplier-map-marker {
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.supplier-marker-dot {
+    display: block;
+    width: 24px;
+    height: 24px;
+    box-sizing: border-box;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: var(--marker-color);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--marker-color) 20%, transparent);
+    transition: transform 180ms ease;
+}
+
+.supplier-map-marker:hover .supplier-marker-dot,
+.supplier-map-marker:focus-visible .supplier-marker-dot {
+    transform: scale(1.25);
+}
+
+.supplier-map-marker:focus-visible {
+    outline: 2px solid #0c12be;
+    outline-offset: 3px;
+    border-radius: 50%;
+}
+
+.supplier-map-popup {
+    pointer-events: none;
+}
+
+.supplier-map-popup .mapboxgl-popup-content {
+    padding: 16px 18px;
+    border-radius: 10px;
+    box-shadow: 0 8px 26px #22222220;
+}
+
+.supplier-popup {
+    text-align: left;
+    font-family: objektiv-mk2, sans-serif;
+    color: #222;
+    line-height: 1.5;
+    font-size: 13px;
+}
+
+.supplier-popup-type {
+    display: inline-block;
+    padding: 3px 7px;
+    border-radius: 4px;
+    background: #ff98cd;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.supplier-popup-name {
+    font-size: 16px;
+    line-height: 1.25;
+    margin: 8px 0 4px;
+}
+
+.supplier-popup-location {
+    margin: 0 0 8px;
+    color: #595b66;
+}
+
+.supplier-popup-description {
+    margin: 0;
+}
+
+.suppliers-map-note,
+.suppliers-map-list {
+    margin: 10px 0 0;
+    font-size: 13px;
+    color: #595b66;
+    line-height: 1.5;
+}
+
+.suppliers-map-list summary {
+    cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .supplier-marker-dot {
+        transition: none;
+    }
+}

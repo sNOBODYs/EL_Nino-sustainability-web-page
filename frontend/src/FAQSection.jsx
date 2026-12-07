@@ -1,5 +1,8 @@
+import { REPORTING_YEAR as YEAR } from "./dashboardData";
 import { useState, useEffect } from "react";
 import "./FAQSection.css";
+
+const API_URL = import.meta.env.VITE_FAQ_API_URL;
 
 const demoFAQs = [
     {
@@ -31,10 +34,8 @@ const demoFAQs = [
 ];
 
 function FAQSection() {
-    const [faqs, setFaqs] = useState(demoFAQs);
+    const [faqs, setFaqs] = useState(API_URL ? [] : demoFAQs);
     const [openQuestion, setOpenQuestion] = useState(null);
-
-    const API_URL = import.meta.env.VITE_FAQ_API_URL;
 
     useEffect(() => {
         if (!API_URL) return;
@@ -43,7 +44,9 @@ function FAQSection() {
 
         async function fetchFAQs() {
             try {
-                const response = await fetch(API_URL, {
+                const url = new URL(API_URL, window.location.origin);
+                url.searchParams.set("year", String(YEAR));
+                const response = await fetch(url, {
                     signal: controller.signal
                 });
 
@@ -70,15 +73,15 @@ function FAQSection() {
                             }))
                         );
                     } else {
-                        setFaqs(demoFAQs);
+                        setFaqs([]);
                     }
                 } else {
-                    setFaqs(demoFAQs);
+                    setFaqs([]);
                 }
             } catch (error) {
                 if (error.name !== "AbortError") {
                     console.error("FAQ API error:", error);
-                    setFaqs(demoFAQs);
+                    setFaqs([]);
                 }
             }
         }
@@ -106,6 +109,7 @@ function FAQSection() {
                     Frequently Asked.
                 </h2>
 
+                {API_URL && faqs.length === 0 && <p role="status">No FAQs are currently available.</p>}
                 <div className="faq-list">
                     {faqs.map((faq) => {
                         const isOpen = openQuestion === faq.id;

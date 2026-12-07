@@ -1,9 +1,9 @@
+import { REPORTING_YEAR as YEAR } from "./dashboardData";
 import { useEffect, useState } from 'react';
 import { loadEmissions } from './emissionsData';
 import elninoLogo from './assets/logo-elnino-black.svg';
 import './FootprintMindMap.css';
 
-const YEAR = Number(import.meta.env.VITE_REPORTING_YEAR) || 2026;
 const numberFormat = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
 
 const CATEGORY_IDS = { core: 'transport', digital: 'digital', shared: 'offices' };
@@ -30,7 +30,7 @@ const QUALITY_LEVELS = [
 function getQuality(report, groupId, item) {
   const categoryId = CATEGORY_IDS[groupId];
   const metricId = METRIC_IDS[item.id] ?? item.id;
-  const raw = report?.quality?.[categoryId]?.[metricId] ?? item.quality;
+  const raw = report?.quality ? report.quality[categoryId]?.[metricId] : item.quality;
   const normalized = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
   return QUALITY_LEVELS.find((level) => level.id === normalized) ?? null;
 }

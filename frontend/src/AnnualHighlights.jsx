@@ -1,4 +1,4 @@
-
+import { REPORTING_YEAR as YEAR } from "./dashboardData";
 import { useEffect, useRef, useState } from "react";
 import "./AnnualHighlights.css";
 
@@ -188,7 +188,7 @@ function HighlightCard({ item, index, reducedMotion }) {
 }
 
 function AnnualHighlights() {
-  const [highlights, setHighlights] = useState(DEMO_HIGHLIGHTS);
+  const [highlights, setHighlights] = useState(API_URL ? [] : DEMO_HIGHLIGHTS);
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
@@ -198,7 +198,9 @@ function AnnualHighlights() {
 
     async function fetchHighlights() {
       try {
-        const response = await fetch(API_URL, {
+        const url = new URL(API_URL, window.location.origin);
+        url.searchParams.set("year", String(YEAR));
+        const response = await fetch(url, {
           signal: controller.signal
         });
 
@@ -224,15 +226,15 @@ function AnnualHighlights() {
           if (validHighlights.length > 0) {
             setHighlights(validHighlights);
           } else {
-            setHighlights(DEMO_HIGHLIGHTS);
+            setHighlights([]);
           }
         } else {
-          setHighlights(DEMO_HIGHLIGHTS);
+          setHighlights([]);
         }
       } catch (error) {
         if (error.name !== "AbortError") {
           console.error("Annual Highlights API error:", error);
-          setHighlights(DEMO_HIGHLIGHTS);
+          setHighlights([]);
         }
       }
     }
@@ -251,6 +253,7 @@ function AnnualHighlights() {
             <h2>Annual Highlights</h2>
           </div>
         </div>
+        {API_URL && highlights.length === 0 && <p role="status">Annual highlights are not available yet.</p>}
         <div className="annual-cards">
           {highlights.map((item, index) => (
             <HighlightCard key={item.id ?? index} item={item} index={index}

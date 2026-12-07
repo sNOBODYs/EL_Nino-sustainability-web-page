@@ -69,10 +69,16 @@ export function normalizeEmissions(input, year) {
     }
   }
 
+  if (input.year !== year) throw new Error('Emissions response does not match the requested year.');
+  const quality = Object.fromEntries(EMISSION_CATEGORIES.map(category => [category.id, Object.fromEntries(category.metrics.map(metric => {
+    const value = input.quality?.[category.id]?.[metric.id];
+    return [metric.id, ['good', 'decent', 'poor'].includes(value) ? value : null];
+  }))]));
   return {
-    year: typeof input.year === 'number' ? input.year : year,
+    year,
     unit: 'kg CO₂e',
     categories,
+    quality,
   };
 }
 

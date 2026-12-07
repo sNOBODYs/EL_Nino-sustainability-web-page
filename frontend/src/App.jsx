@@ -4,12 +4,15 @@ import EnergyFlow from './EnergyFlow';
 import FAQSection from "./FAQSection";
 import AnnualHighlights from "./AnnualHighlights";
 import LiveServerUsage from "./LiveServerUsage";
+import SuppliersMap from "./SuppliersMapData";
+import Dashboard from "./Dashboard";
 import elninoLogo from "./assets/logo-elnino-black.svg";
 import arrowIcon from "./assets/icon-arrow-up-right.png";
 import cpuIcon from "./assets/cpuImage.png";
 import './App.css'
 
 function App() {
+  const isDashboard = window.location.pathname.replace(/\/+$/, "") === "/dashboard";
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isHeaderVisible, setIsHeaderVisible] = useState(true);
 
@@ -73,7 +76,10 @@ function App() {
                       <a className="nav_link" href="/careers">Careers</a>
                     </li>
                     <li id="list_in_nav">
-                      <a className="nav_link is-active" href="/sustainability">Sustainability</a>
+                      <a className={`nav_link ${!isDashboard ? "is-active" : ""}`} aria-current={!isDashboard ? "page" : undefined} href="/sustainability">Sustainability</a>
+                    </li>
+                    <li id="list_in_nav">
+                      <a className={`nav_link ${isDashboard ? "is-active" : ""}`} aria-current={isDashboard ? "page" : undefined} href="/dashboard">Dashboard</a>
                     </li>
                     <li className="nav_button">
                       <a className="start_project_button" href="/contact?form=true">
@@ -111,6 +117,7 @@ function App() {
           </div>
         </div>
       </header>
+      {isDashboard ? <Dashboard /> : <>
       <div className="hero-section">
         <div className="hero-section-info">
           <div className="hero-text">
@@ -126,7 +133,6 @@ function App() {
           <div className="hero-section-buttons">
             <a href="#footprint-mind-map" className="hero-button-primary">
               <span>SEE HOW WE MEASURE</span>
-
               <svg
                 className="hero-arrow-down"
                 width="18"
@@ -143,8 +149,6 @@ function App() {
                 <path d="m6 14 6 6 6-6" />
               </svg>
             </a>
-
-
             <a
               href="/services"
               className="hero-button-white"
@@ -218,7 +222,7 @@ function App() {
             <h2 className="our-suppliers-title">
               Our Suppliers and Partners
             </h2>
-            {/* MapBox section - ask for key */}
+            <SuppliersMap />
           </div>
         </div>
       </section>
@@ -386,6 +390,7 @@ function App() {
 
         </div>
       </section>
+      </>}
     </div>
   )
 }

@@ -1,9 +1,11 @@
+import { REPORTING_YEAR as YEAR } from "./dashboardData";
 import { useEffect, useMemo, useState } from 'react';
 import { DEMO_EMISSIONS, EMISSION_CATEGORIES, loadEmissions } from './emissionsData';
 import './EnergyFlow.css';
 
 const numberFormat = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 });
-const YEAR = Number(import.meta.env.VITE_REPORTING_YEAR) || 2026;
+const HAS_EMISSIONS_API = Boolean(import.meta.env.VITE_EMISSIONS_API_URL?.trim());
+const EMPTY_REPORT = { year: YEAR, unit: 'kg CO₂e', categories: Object.fromEntries(EMISSION_CATEGORIES.map(c => [c.id, Object.fromEntries(c.metrics.map(m => [m.id, null]))])) };
 const COMPARISONS_MODE = import.meta.env.VITE_COMPARISONS_MODE === 'api' ? 'api' : 'demo';
 const COMPARISONS_API_URL = import.meta.env.VITE_COMPARISONS_API_URL?.trim();
 
@@ -132,7 +134,7 @@ const COMPARISON_ITEMS = [
     id: 'carTrips',
     icon: 'car',
     unit: 'car trips',
-    title: 'Amsterdam → Rotterdam',
+    title: 'Amsterdam → The Hague',
     detail: 'One-way passenger car journeys',
     decimals: 0,
   },
@@ -263,8 +265,8 @@ function ComparisonStrip({ category, year, values, isPlaceholder, statusLabel })
 
 export default function EnergyFlow() {
   const [activeId, setActiveId] = useState('transport');
-  const [report, setReport] = useState(DEMO_EMISSIONS);
-  const [source, setSource] = useState('demo');
+  const [report, setReport] = useState(HAS_EMISSIONS_API ? EMPTY_REPORT : { ...DEMO_EMISSIONS, year: YEAR });
+  const [source, setSource] = useState(HAS_EMISSIONS_API ? 'loading' : 'demo');
   const [loadError, setLoadError] = useState(false);
   const [apiComparisons, setApiComparisons] = useState(null);
   const [comparisonsApiStatus, setComparisonsApiStatus] = useState('idle');
@@ -281,8 +283,8 @@ export default function EnergyFlow() {
       } catch (error) {
         if (controller.signal.aborted) return;
         console.error('Could not load emissions data:', error);
-        setReport({ ...DEMO_EMISSIONS, year: YEAR });
-        setSource('demo');
+        setReport(EMPTY_REPORT);
+        setSource('error');
         setLoadError(true);
       }
     }
@@ -303,7 +305,9 @@ export default function EnergyFlow() {
     async function loadComparisons() {
       setComparisonsApiStatus('loading');
       try {
-        const response = await fetch(COMPARISONS_API_URL, { signal: controller.signal });
+        const url = new URL(COMPARISONS_API_URL, window.location.origin);
+        url.searchParams.set("year", String(YEAR));
+        const response = await fetch(url, { signal: controller.signal });
         if (!response.ok) throw new Error(`Comparison API returned HTTP ${response.status}`);
         const payload = await response.json();
         const data = payload?.comparisons ?? payload;
@@ -380,7 +384,7 @@ export default function EnergyFlow() {
           <div className="ef-chart-card" id="ef-panel" role="tabpanel" aria-labelledby={`ef-tab-${activeId}`} tabIndex={0}>
             <div className="ef-card-header">
               <div className="ef-card-title">
-                <span className="ef-data-badge"><span className="ef-data-dot" />{source === 'live' ? 'LIVE API DATA' : 'ILLUSTRATIVE DATA'}</span>
+                <span className="ef-data-badge"><span className="ef-data-dot" />{source === 'live' ? 'LIVE API DATA' : source === 'loading' ? 'LOADING DATA' : source === 'error' ? 'API UNAVAILABLE' : 'ILLUSTRATIVE DATA'}</span>
                 <h3 key={activeCategory.id}>{activeCategory.name}</h3>
                 <p>{activeCategory.explanation}</p>
               </div>
@@ -392,7 +396,7 @@ export default function EnergyFlow() {
             </div>
             <AnimatedBarChart category={activeCategory} values={activeValues} year={report.year} />
             <div className="ef-card-bottom">
-              <span>{loadError ? 'Live API unavailable — showing example values.' : source === 'demo' ? 'Sample values, not measured emissions.' : hasMissing ? 'Some readings are not yet available.' : ' '}</span>
+              <span>{loadError ? 'Live API unavailable — no measured values shown.' : source === 'demo' ? 'Sample values, not measured emissions.' : hasMissing ? 'Some readings are not yet available.' : ' '}</span>
               <span>Annual emissions · scale adjusts per category</span>
             </div>
           </div>
