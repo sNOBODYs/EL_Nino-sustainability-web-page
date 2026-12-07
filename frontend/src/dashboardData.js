@@ -5,24 +5,21 @@ export const DASHBOARD_API = import.meta.env.VITE_DASHBOARD_API_URL?.trim();
 export const SECTIONS = [
   {
     id: 'overview', number: '01', title: 'General overview', description: 'Company-wide annual figures.', fields: [
-      ['totalElectricityKwh', 'Total electricity consumption', 'kWh', 'number', 'Reported company total. Do not add this again to the category totals.'],
-      ['renewableEnergyPercent', 'Renewable electricity share', '%', 'percent'],
       ['digitalProducts', 'Digital products', 'products', 'integer'],
       ['officeCount', 'Number of offices', 'offices', 'integer'],
     ]
   },
   {
     id: 'transport', number: '02', title: 'Transport', description: 'Business travel and electric vehicle charging.', fields: [
-      ['carElectricityKwh', 'Electric car charging', 'kWh', 'number'],
+      ['carElectricityKwh', 'Electric car charging / left for now', 'kWh', 'number'],
       ['carDistanceKm', 'Car distance travelled', 'km', 'number'],
       ['trainDistanceKm', 'Train distance travelled', 'passenger-km', 'number'],
       ['walkingCyclingDistanceKm', 'Walking / cycling distance', 'km', 'number'],
-      ['walkingCyclingReportedKg', 'Walking / cycling reported emissions', 'kg CO₂e', 'number', 'Optional verified lifecycle emissions; not inferred from distance.'],
     ]
   },
   {
     id: 'digital', number: '03', title: 'Digital systems', description: 'AI, servers and cloud infrastructure.', fields: [
-      ['aiElectricityKwh', 'AI electricity consumption', 'kWh', 'number'],
+      ['aiTokens', 'AI tokens used', 'tokens', 'number'],
       ['serverElectricityKwh', 'Server electricity consumption', 'kWh', 'number'],
       ['cloudElectricityKwh', 'Cloud electricity consumption', 'kWh', 'number'],
     ]
@@ -32,7 +29,6 @@ export const SECTIONS = [
       ['enschedeElectricityKwh', 'Enschede office electricity', 'kWh', 'number'],
       ['theHagueElectricityKwh', 'The Hague office electricity', 'kWh', 'number'],
       ['laptopCount', 'Purchased laptops', 'laptops', 'integer'],
-      ['laptopEmbodiedKg', 'Total embodied emissions of purchased laptops', 'kg CO₂e', 'number', 'This figure should be the total consumption. Not per device.'],
     ]
   },
 ];

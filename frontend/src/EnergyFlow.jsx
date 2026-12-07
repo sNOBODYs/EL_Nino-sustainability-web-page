@@ -292,7 +292,6 @@ export default function EnergyFlow() {
     return () => controller.abort();
   }, []);
 
-  // Comparison values are fetched separately; this never changes loadEmissions() or the graphs.
   useEffect(() => {
     if (COMPARISONS_MODE !== 'api') return undefined;
 
