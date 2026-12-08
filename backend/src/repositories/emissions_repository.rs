@@ -1,4 +1,5 @@
 use sqlx::MySqlPool;
+use std::collections::HashMap;
 
 use crate::models::emissions::ActivityRow;
 
@@ -25,6 +26,7 @@ impl EmissionsRepository {
                 a.item,
                 a.label,
                 a.quantity,
+                a.quality,
                 f.kg_co2_per_unit,
                 f.unit AS factor_unit
             FROM activity_data a
@@ -38,5 +40,14 @@ impl EmissionsRepository {
             .await?;
 
         Ok(rows)
+    }
+
+    pub async fn get_comparison_factors(&self) -> Result<HashMap<String, f64>, sqlx::Error> {
+        let rows: Vec<(String, f64)> =
+            sqlx::query_as("SELECT factor_key, kg_co2_per_unit FROM comparison_factors")
+                .fetch_all(&self.pool)
+                .await?;
+
+        Ok(rows.into_iter().collect())
     }
 }
