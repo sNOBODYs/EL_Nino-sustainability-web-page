@@ -286,7 +286,7 @@
 }
 
 .fp-node-value {
-  font-size: clamp(8px, calc(var(--bubble-width, 120px) * var(--fp-bubble-scale, 1) * 0.105), 10px);
+  font-size: 12px;
   line-height: 1.2;
   color: var(--fp-muted);
   font-variant-numeric: tabular-nums;

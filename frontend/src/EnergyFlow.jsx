@@ -16,10 +16,10 @@ function formatNumber(number) {
 
 function niceCeiling(maximum) {
   if (maximum <= 0) return 100;
+
   const power = 10 ** Math.floor(Math.log10(maximum));
-  const normalized = maximum / power;
-  const multiplier = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
-  return multiplier * power;
+
+  return (Math.floor(maximum / power) + 1) * power;
 }
 
 function CategoryButton({ category, active, measuredTotal, onSelect }) {
