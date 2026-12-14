@@ -43,7 +43,7 @@ CREATE TABLE `activity_data` (
   PRIMARY KEY (`id`),
   KEY `factor_key` (`factor_key`),
   CONSTRAINT `activity_data_ibfk_1` FOREIGN KEY (`factor_key`) REFERENCES `emission_factors` (`factor_key`)
-) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -138,7 +138,7 @@ CREATE TABLE `yearly_stats` (
 
 LOCK TABLES `yearly_stats` WRITE;
 /*!40000 ALTER TABLE `yearly_stats` DISABLE KEYS */;
-INSERT INTO `yearly_stats` VALUES (2026,2,24);
+INSERT INTO `yearly_stats` VALUES (2026,2,112);
 /*!40000 ALTER TABLE `yearly_stats` ENABLE KEYS */;
 UNLOCK TABLES;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;

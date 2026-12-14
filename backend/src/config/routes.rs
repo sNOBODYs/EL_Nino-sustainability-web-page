@@ -1,12 +1,11 @@
+use std::fs::metadata;
 use axum::{extract::State, http::StatusCode, routing::get, Json, Router};
 use serde_json::{json, Value};
 use sqlx::MySqlPool;
 
-use crate::controllers::{emissions_controller, highlights_controller};
-use crate::repositories::emissions_repository::EmissionsRepository;
-use crate::repositories::highlights_repository::HighlightsRepository;
-use crate::services::emissions_service::EmissionsService;
-use crate::services::highlights_service::HighlightsService;
+use crate::controllers::{emissions_controller, highlights_controller, dashboard_controller};
+use crate::repositories::{emissions_repository::EmissionsRepository, highlights_repository::HighlightsRepository, dashboard_repository::DashboardRepository};
+use crate::services::{emissions_service::EmissionsService, highlights_service::HighlightsService, dashboard_service::DashboardService};
 
 pub fn router(pool: MySqlPool) -> Router {
     let repository = EmissionsRepository::new(pool.clone());
@@ -16,6 +15,7 @@ pub fn router(pool: MySqlPool) -> Router {
         HighlightsRepository::new(pool.clone()),
         emissions_service.clone(),
     );
+    let dashboard_service = DashboardService::new(DashboardRepository::new(pool.clone()));
 
     // Routes that need the raw pool
     let system_routes = Router::new()
@@ -33,9 +33,17 @@ pub fn router(pool: MySqlPool) -> Router {
         .route("/api/highlights", get(highlights_controller::get_highlights))
         .with_state(highlights_service);
 
+    let dashboard_routes = Router::new()
+        .route(
+            "/api/dashboard",
+            get(dashboard_controller::get_report).put(dashboard_controller::put_report),
+        )
+        .with_state(dashboard_service);
+
     system_routes
         .merge(emissions_routes)
         .merge(highlights_routes)
+        .merge(dashboard_routes)
 }
 
 async fn health() -> Json<Value> {
