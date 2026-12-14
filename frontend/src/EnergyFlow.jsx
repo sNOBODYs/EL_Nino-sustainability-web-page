@@ -134,16 +134,16 @@ const COMPARISON_ITEMS = [
     id: 'carTrips',
     icon: 'car',
     unit: 'car trips',
-    title: 'Amsterdam → The Hague',
+    title: 'Enschede → The Hague',
     detail: 'One-way passenger car journeys',
     decimals: 0,
   },
   {
     id: 'homeDays',
     icon: 'home',
-    unit: 'days',
-    title: 'A Dutch home’s electricity',
-    detail: 'Days of household electricity use',
+    unit: 'households',
+    title: 'Dutch household electricity consumption',
+    detail: 'Annual electricity consumption of an average Dutch household (4 people)',
     decimals: 0,
   },
 ];
@@ -166,6 +166,8 @@ function ComparisonIcon({ name }) {
       return <svg {...svgProps}><path d="M12 22v-7M8 22h8M12 2l-5 7h2l-4 6h14l-4-6h2l-5-7Z" /></svg>;
     case 'plane':
       return <svg {...svgProps}><path d="m22 2-9 20-3.5-8.5L1 10l21-8Z" /><path d="M9.5 13.5 22 2" /></svg>;
+    case 'laptop':
+      return <svg {...svgProps}><rect x="4" y="3" width="16" height="13" rx="2" /><path d="M4 16 2 20h20l-2-4M2 20v1h20v-1" /></svg>;
     case 'train':
       return <svg {...svgProps}><rect x="5" y="2" width="14" height="17" rx="4" /><path d="M5 10h14M8 22l2-3m6 0 2 3M9 15h.01M15 15h.01M9 6h6" /></svg>;
     case 'car':
@@ -213,7 +215,7 @@ function AnimatedComparisonNumber({ value, decimals, delay }) {
     frame = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frame);
   }, [value, isValid, delay]);
-  
+
   return <span className="ef-comparison-number" aria-hidden="true">{formatComparison(displayValue, decimals)}</span>;
 }
 
@@ -227,7 +229,6 @@ function ComparisonStrip({ category, year, values, isPlaceholder, statusLabel })
           <p>Explore five ways to picture the footprint of <strong>{category.name}</strong>.</p>
         </div>
         <div className="ef-comparisons-status">
-          <span className="ef-comparisons-chip">{statusLabel ?? (isPlaceholder ? 'PLACEHOLDER VALUES' : 'BACKEND VALUES')}</span>
           <span className="ef-comparisons-year">{year} <span aria-hidden="true">·</span> Year of reference</span>
         </div>
       </div>
@@ -345,11 +346,11 @@ export default function EnergyFlow() {
   const comparisonStatusLabel = isPlaceholderComparison
     ? 'PLACEHOLDER VALUES'
     : hasBackendComparison ? 'BACKEND VALUES'
-    : comparisonsApiStatus === 'loading' ? 'LOADING COMPARISONS'
-    : comparisonsApiStatus === 'error' ? 'API UNAVAILABLE'
-    : comparisonsApiStatus === 'not-configured' ? 'AWAITING API CONFIGURATION'
-    : 'AWAITING API VALUES';
-    
+      : comparisonsApiStatus === 'loading' ? 'LOADING COMPARISONS'
+        : comparisonsApiStatus === 'error' ? 'API UNAVAILABLE'
+          : comparisonsApiStatus === 'not-configured' ? 'AWAITING API CONFIGURATION'
+            : 'AWAITING API VALUES';
+
   const categoryTotals = useMemo(() => Object.fromEntries(
     EMISSION_CATEGORIES.map((category) => {
       const values = report.categories[category.id];
@@ -420,6 +421,22 @@ export default function EnergyFlow() {
             <div className="ef-exclusion-card">
               <span className="ef-exclusion-icon" aria-hidden="true">↗</span>
               <div><strong>Upstream Network Equipment</strong><span>Embodied impacts of external network infrastructure, where not included in supplier data.</span></div>
+            </div>
+             <div className="ef-exclusion-card">
+              <span className="ef-exclusion-icon" aria-hidden="true">↗</span>
+              <div><strong>Team Activities</strong><span>Emissions from team meetings, training sessions, and other collaborative activities.</span></div>
+            </div>
+             <div className="ef-exclusion-card">
+              <span className="ef-exclusion-icon" aria-hidden="true">↗</span>
+              <div><strong>Food</strong><span>Emissions from food procurement, preparation, and consumption.</span></div>
+            </div>
+             <div className="ef-exclusion-card">
+              <span className="ef-exclusion-icon" aria-hidden="true">↗</span>
+              <div><strong>Garbage</strong><span>Embodied impacts of waste management and disposal.</span></div>
+            </div>
+             <div className="ef-exclusion-card">
+              <span className="ef-exclusion-icon" aria-hidden="true">↗</span>
+              <div><strong>Supply Chain</strong><span>Embodied impacts of upstream supply chain activities.</span></div>
             </div>
           </div>
         </div>

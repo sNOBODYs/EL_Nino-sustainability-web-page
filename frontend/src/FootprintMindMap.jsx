@@ -9,10 +9,9 @@ const numberFormat = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 }
 const CATEGORY_IDS = { core: 'transport', digital: 'digital', shared: 'offices' };
 const METRIC_IDS = { 'walking-cycling': 'Walking/Cycling' };
 
-const MIN_BUBBLE_WIDTH = 108;
-const MAX_BUBBLE_WIDTH = 224;
+const MIN_BUBBLE_WIDTH = 96;
+const MAX_BUBBLE_WIDTH = 290;
 const BUBBLE_ASPECT_RATIO = 0.69;
-const BUBBLE_SCALE_EXPONENT = 0.3;
 
 function getEmissionValue(report, groupId, itemId) {
   const value = report?.categories?.[CATEGORY_IDS[groupId]]?.[METRIC_IDS[itemId] ?? itemId];
@@ -39,7 +38,7 @@ function QualityIndicator({ quality }) {
   return (
     <span className="fp-quality" aria-hidden="true">
       <span className="fp-quality-heading">
-        <span>Quality</span>
+        <span>Data Reliability</span>
         <strong className={`fp-quality-result fp-quality-result--${quality?.id ?? 'unknown'}`}>
           {quality?.label ?? 'Not rated'}
         </strong>
@@ -64,11 +63,9 @@ function getBubbleSize(value, maxEmission) {
     ? Math.min(1, Math.max(0, value / maxEmission))
     : 0;
 
-  const emphasizedRatio = ratio === 0 ? 0 : ratio ** BUBBLE_SCALE_EXPONENT;
-
-  const width =
-    MIN_BUBBLE_WIDTH +
-    emphasizedRatio * (MAX_BUBBLE_WIDTH - MIN_BUBBLE_WIDTH);
+  const minArea = MIN_BUBBLE_WIDTH ** 2;
+  const maxArea = MAX_BUBBLE_WIDTH ** 2;
+  const width = Math.sqrt(minArea + ratio * (maxArea - minArea));
 
   return {
     '--bubble-width': `${width}px`,
@@ -85,21 +82,20 @@ const GROUPS = [
     id: 'core',
     label: 'Transport',
     number: '01',
-    categoryPosition: { x: 32.5, y: 34 },
     items: [
       {
-        id: 'train', title: 'Train', x: 15, y: 14,
+        id: 'train', title: 'Train',
         details: 'Train journeys: distance travelled, ticket or route information, and an appropriate rail emissions factor.',
         unit: 'kg CO₂e / year',
       },
       {
-        id: 'car', title: 'Car', x: 15, y: 34,
+        id: 'car', title: 'Car',
         details: 'Car journeys: distance travelled, fuel or vehicle type, and an appropriate road-transport emissions factor.',
         unit: 'kg CO₂e / year',
       },
       {
-        id: 'walking-cycling', title: 'Walking / Cycling', x: 15, y: 54,
-        details: 'Track travel distance. Walking and cycling have no direct fuel emissions; equipment lifecycle impacts can be counted separately.',
+        id: 'walking-cycling', title: 'Walking / Cycling',
+        details: 'Track travel distance. Walking and cycling have no direct fuel emissions.',
         unit: 'kg CO₂e / year',
       },
     ],
@@ -108,21 +104,20 @@ const GROUPS = [
     id: 'digital',
     label: 'Digital Systems',
     number: '02',
-    categoryPosition: { x: 67.5, y: 34 },
     items: [
       {
-        id: 'ai', title: 'AI', x: 85, y: 14,
-        details: 'AI usage: number of requests or compute-hours, energy consumed, and the electricity emissions factor. Avoid counting shared server energy twice.',
+        id: 'ai', title: 'AI',
+        details: 'AI usage: number of requests or compute-hours, energy consumed, and the electricity emissions factor.',
         unit: 'kg CO₂e / year',
       },
       {
-        id: 'servers', title: 'Servers', x: 85, y: 34,
+        id: 'servers', title: 'Servers',
         details: 'Server electricity from power draw, utilization, operating hours and data-centre overhead, converted using the applicable emissions factor.',
         unit: 'kg CO₂e / year',
       },
       {
-        id: 'cloud', title: 'Cloud', x: 85, y: 54,
-        details: 'Cloud services: estimate emissions from allocated compute, storage and data transfer using provider usage and carbon information. Avoid double counting server or AI energy.',
+        id: 'cloud', title: 'Cloud',
+        details: 'Cloud services: estimate emissions from allocated compute, storage and data transfer using provider usage and carbon information.',
         unit: 'kg CO₂e / year',
       },
     ],
@@ -131,20 +126,19 @@ const GROUPS = [
     id: 'shared',
     label: 'Offices',
     number: '03',
-    categoryPosition: { x: 50, y: 75 },
     items: [
       {
-        id: 'enschede', title: 'Enschede', x: 32.5, y: 91.5,
+        id: 'enschede', title: 'Enschede',
         details: 'Enschede office: measure electricity, heating, cooling and other building energy use with the corresponding emissions factors.',
         unit: 'kg CO₂e / year',
       },
       {
-        id: 'the-hague', title: 'The Hague', x: 50, y: 91.5,
+        id: 'the-hague', title: 'The Hague',
         details: 'The Hague office: measure electricity, heating, cooling and other building energy use with the corresponding emissions factors.',
         unit: 'kg CO₂e / year',
       },
       {
-        id: 'bought-laptops', title: 'Bought Laptops', x: 67.5, y: 91.5,
+        id: 'bought-laptops', title: 'Bought Laptops',
         details: 'Purchased laptops: number of devices and product lifecycle or manufacturer-reported embodied emissions.',
         unit: 'kg CO₂e / year',
       },
@@ -152,23 +146,12 @@ const GROUPS = [
   },
 ];
 
-function positionStyle(point) {
-  return { '--node-x': `${point.x}%`, '--node-y': `${point.y}%` };
-}
-
 function Connections() {
   return (
     <svg className="fp-connections" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      <path className="fp-trunk" d="M 50 51 Q 40 41 32.5 34" />
-      <path className="fp-trunk" d="M 50 51 Q 60 41 67.5 34" />
-      <path className="fp-trunk" d="M 50 51 Q 50 63 50 75" />
-      {GROUPS.map((group) => group.items.map((item) => (
-        <path
-          key={item.id}
-          className={`fp-branch fp-branch--${group.id}`}
-          d={`M ${group.categoryPosition.x} ${group.categoryPosition.y} L ${item.x} ${item.y}`}
-        />
-      )))}
+      <path className="fp-trunk" d="M 50 20 Q 36 20 17 35" />
+      <path className="fp-trunk" d="M 50 20 Q 64 20 83 35" />
+      <path className="fp-trunk" d="M 50 20 L 50 75.7" />
     </svg>
   );
 }
@@ -217,7 +200,7 @@ export default function FootprintMindMap() {
           <p className="fp-intro">
             Explore the people, products and infrastructure behind our emissions.
             Larger bubbles indicate higher emissions relative to other sources.
-            Bubble sizes have a minimum for readability. Hover, focus or tap for details.
+            Bubble areas scale with reported emissions, with a minimum size for readability. Hover, focus or tap for details.
           </p>
         </div>
 
@@ -232,8 +215,8 @@ export default function FootprintMindMap() {
           </div>
 
           {GROUPS.map((group) => (
-            <div className={`fp-group fp-group--${group.id}`} key={group.id}>
-              <div className="fp-category" style={positionStyle(group.categoryPosition)}>
+            <div className={`fp-group fp-group--${group.id}`} key={group.id} role="group" aria-label={group.label}>
+              <div className="fp-category">
                 <span className="fp-category-index">{group.number}</span>
                 <span>{group.label}</span>
               </div>
@@ -246,29 +229,30 @@ export default function FootprintMindMap() {
                   const displayValue = formatValue(value);
                   const quality = getQuality(report, group.id, item);
                   return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className={`fp-node fp-node--${group.id}${isLargest ? ' fp-node--largest' : ''}${value === null ? ' fp-node--missing' : ''}${expanded ? ' is-active' : ''}`}
-                      style={{ ...positionStyle(item), ...getBubbleSize(value, maxEmission) }}
-                      aria-expanded={expanded}
-                      aria-label={`${item.title}: ${item.details} ${value == null ? 'Measurement unavailable.' : displayValue + ' ' + item.unit} Quality: ${quality?.label ?? 'Not rated'}.`}
-                      onClick={() => setSelectedId(expanded ? null : item.id)}
-                    >
-                      <span className="fp-node-front">
-                        <span className="fp-node-name">{item.title}</span>
-                        <span className="fp-node-value">{displayValue}{value !== null && ' kg CO₂e'}</span>
-                      </span>
-                      <span className="fp-node-info">
-                        <strong className="fp-node-info-title">{item.title}</strong>
-                        <span className="fp-node-description">{item.details}</span>
-                        <span className="fp-node-metric">
-                          <strong>{displayValue}</strong>
-                          <span>{item.unit}</span>
+                    <div className="fp-node-slot" key={item.id}>
+                      <button
+                        type="button"
+                        className={`fp-node fp-node--${group.id}${isLargest ? ' fp-node--largest' : ''}${value === null ? ' fp-node--missing' : ''}${expanded ? ' is-active' : ''}`}
+                        style={getBubbleSize(value, maxEmission)}
+                        aria-expanded={expanded}
+                        aria-label={`${item.title}: ${item.details} ${value == null ? 'Measurement unavailable.' : displayValue + ' ' + item.unit} Quality: ${quality?.label ?? 'Not rated'}.`}
+                        onClick={() => setSelectedId(expanded ? null : item.id)}
+                      >
+                        <span className="fp-node-front">
+                          <span className="fp-node-name">{item.title}</span>
+                          <span className="fp-node-value">{displayValue}{value !== null && ' kg CO₂e'}</span>
                         </span>
-                        <QualityIndicator quality={quality} />
-                      </span>
-                    </button>
+                        <span className="fp-node-info">
+                          <strong className="fp-node-info-title">{item.title}</strong>
+                          <span className="fp-node-description">{item.details}</span>
+                          <span className="fp-node-metric">
+                            <strong>{displayValue}</strong>
+                            <span>{item.unit}</span>
+                          </span>
+                          <QualityIndicator quality={quality} />
+                        </span>
+                      </button>
+                    </div>
                   );
                 })}
               </div>

@@ -379,29 +379,14 @@ export default function Dashboard() {
                       />
                     </Field>
                   ))}
-                  <Field label="Longitude">
+                  <Field label="Coordinates" hint="Enter latitude, longitude (as shown in Google Maps).">
                     <input
                       required
-                      type="number"
-                      min="-180"
-                      max="180"
-                      step="any"
-                      value={supplier.longitude}
+                      type="text"
+                      placeholder="52.2215, 6.8958"
+                      value={supplier.coordinates}
                       onChange={(event) =>
-                        updateItem('suppliers', supplier.id, 'longitude', event.target.value)
-                      }
-                    />
-                  </Field>
-                  <Field label="Latitude">
-                    <input
-                      required
-                      type="number"
-                      min="-85.051129"
-                      max="85.051129"
-                      step="any"
-                      value={supplier.latitude}
-                      onChange={(event) =>
-                        updateItem('suppliers', supplier.id, 'latitude', event.target.value)
+                        updateItem('suppliers', supplier.id, 'coordinates', event.target.value)
                       }
                     />
                   </Field>

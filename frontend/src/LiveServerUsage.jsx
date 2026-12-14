@@ -1,62 +1,126 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
 import './LiveServerUsage.css';
 
-const API_URL = import.meta.env.VITE_SERVER_CPU_API_URL;
-const REFRESH_INTERVAL = 30_000;
-const HISTORY_WINDOW = 10 * 60_000;
-const MAX_SAMPLE_GAP = 45_000;
+const API_URL = import.meta.env.VITE_SERVER_USAGE_API_URL?.trim() || '/api/server-usage';
+const REFRESH_INTERVAL = 60_000;
+const MINUTE = 60_000;
+const HISTORY_WINDOW = 10 * MINUTE;
+const STALE_AFTER = 3 * MINUTE;
 const REQUEST_TIMEOUT = 10_000;
-const numberFormat = new Intl.NumberFormat('en-GB', {
-  minimumFractionDigits: 1, maximumFractionDigits: 1,
-});
-const timeFormat = new Intl.DateTimeFormat('en-GB', {
-  hour: '2-digit', minute: '2-digit', second: '2-digit',
-});
-const percent = (value) => value == null ? '—' : `${numberFormat.format(value)}%`;
 
-function parseReading(payload, receivedAt) {
-  const value = payload?.cpuUsage;
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100) {
-    return null;
+const METRICS = [
+  { key: 'energy_kwh', label: 'Electricity', unit: 'kWh', style: 'energy' },
+  { key: 'co2_g', label: 'CO₂ emissions', unit: 'g CO₂', style: 'emissions' },
+];
+
+const numberFormat = new Intl.NumberFormat('en-GB', { maximumSignificantDigits: 5 });
+const timeFormat = new Intl.DateTimeFormat('en-GB', {
+  hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Amsterdam',
+});
+const dateTimeFormat = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+  timeZone: 'Europe/Amsterdam',
+});
+
+function formatNumber(value) {
+  if (value == null) return '—';
+  if (value !== 0 && (Math.abs(value) < 0.0001 || Math.abs(value) >= 1e6)) {
+    return value.toExponential(2);
   }
-  const timestamp = payload.timestamp == null
-    ? receivedAt
-    : typeof payload.timestamp === 'string' ? Date.parse(payload.timestamp) : NaN;
-  if (!Number.isFinite(timestamp) || timestamp > receivedAt) return null;
-  return { timestamp, cpuUsage: value };
+  return numberFormat.format(value);
 }
 
-function mergeReadings(previous, incoming, now) {
-  const byTime = new Map();
-  for (const point of [...previous, ...incoming]) {
-    if (point.timestamp >= now - HISTORY_WINDOW && point.timestamp <= now) {
-      byTime.set(point.timestamp, point);
+function formatReading(value, unit) {
+  return value == null ? '—' : `${formatNumber(value)} ${unit}`;
+}
+
+const validNumber = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+const parseTime = value => typeof value === 'string' ? Date.parse(value) : NaN;
+
+function parseHistory(payload) {
+  const generatedAt = parseTime(payload?.generated_at);
+  if (!Number.isFinite(generatedAt) || !Array.isArray(payload?.minutely)) {
+    throw new Error('Invalid live server history response');
+  }
+
+  const byEnd = new Map();
+  for (const bucket of payload.minutely) {
+    const start = parseTime(bucket?.start);
+    const end = parseTime(bucket?.end);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end - start !== MINUTE || end > generatedAt) continue;
+
+    const coverage = validNumber(bucket.coverage) && bucket.coverage <= 1 ? bucket.coverage : null;
+    byEnd.set(end, {
+      start, end, coverage,
+      energy_kwh: coverage !== 0 && validNumber(bucket.energy_kwh) ? bucket.energy_kwh : null,
+      co2_g: coverage !== 0 && validNumber(bucket.co2_g) ? bucket.co2_g : null,
+    });
+  }
+
+  const latestEnd = byEnd.size ? Math.max(...byEnd.keys()) : null;
+  const windowEnd = latestEnd == null
+    ? Math.floor(generatedAt / MINUTE) * MINUTE
+    : latestEnd + Math.floor((generatedAt - latestEnd) / MINUTE) * MINUTE;
+  const readings = Array.from({ length: 10 }, (_, index) => {
+    const end = windowEnd - HISTORY_WINDOW + (index + 1) * MINUTE;
+    return byEnd.get(end) ?? {
+      start: end - MINUTE, end, coverage: 0, energy_kwh: null, co2_g: null,
+    };
+  });
+
+  return {
+    generatedAt, windowEnd, readings,
+    unavailable: Array.isArray(payload.unavailable) ? payload.unavailable : [],
+  };
+}
+
+function axisMaximum(readings, key) {
+  const maximum = Math.max(0, ...readings.map(point => point[key] ?? 0));
+  if (maximum === 0) return 1;
+  const roughStep = maximum / 4;
+  const magnitude = 10 ** Math.floor(Math.log10(roughStep));
+  const normalized = roughStep / magnitude;
+  const step = ([1, 2, 2.5, 5, 10].find(value => value >= normalized) ?? 10) * magnitude;
+  return Math.max(maximum, step * 4);
+}
+
+function splitSegments(points, key) {
+  const segments = [];
+  let segment = [];
+  for (const point of points) {
+    if (point[key] == null) {
+      if (segment.length) segments.push(segment);
+      segment = [];
+    } else {
+      segment.push(point);
     }
   }
-  return [...byTime.values()].sort((a, b) => a.timestamp - b.timestamp);
+  if (segment.length) segments.push(segment);
+  return segments;
 }
 
-function CpuChart({ readings, now }) {
-  const gradientId = useId();
-  const [hoverTime, setHoverTime] = useState(null);
-  const left = 37, right = 338, top = 14, bottom = 164;
-  const points = readings.map((reading) => ({
+function hasData(point) {
+  return METRICS.some(metric => point?.[metric.key] != null);
+}
+
+function coverageLabel(point) {
+  return point.coverage == null ? 'Unknown coverage' : `${Math.round(point.coverage * 100)}% coverage`;
+}
+
+function HistoryPlot({ readings, windowEnd, scales, compact = false, hoverTime, setHoverTime }) {
+  const width = 350;
+  const height = compact ? 116 : 215;
+  const left = 43, right = 307, top = 23, bottom = height - 23;
+  const points = readings.map(reading => ({
     ...reading,
-    x: left + (reading.timestamp - (now - HISTORY_WINDOW)) / HISTORY_WINDOW * (right - left),
-    y: bottom - reading.cpuUsage / 100 * (bottom - top),
+    x: left + (reading.end - (windowEnd - HISTORY_WINDOW)) / HISTORY_WINDOW * (right - left),
   }));
-  const segments = [];
-  for (const point of points) {
-    const last = segments.at(-1);
-    if (!last || point.timestamp - last.at(-1).timestamp > MAX_SAMPLE_GAP) segments.push([point]);
-    else last.push(point);
-  }
-  const latest = points.at(-1);
-  const hovered = points.find((point) => point.timestamp === hoverTime);
-  const active = hovered ?? latest;
-  const description = readings.length
-    ? readings.map(p => `${timeFormat.format(p.timestamp)}: ${percent(p.cpuUsage)}`).join('; ')
-    : 'No CPU readings available in the last ten minutes.';
+  const hovered = points.find(point => point.end === hoverTime);
+  const active = hovered ?? points.at(-1);
+  const yPosition = (point, key) => bottom - point[key] / scales[key] * (bottom - top);
+  const description = points.map(point =>
+    `${timeFormat.format(point.start)}–${timeFormat.format(point.end)}: ${METRICS.map(metric => formatReading(point[metric.key], metric.unit)).join(', ')}; ${coverageLabel(point)}`
+  ).join('; ');
 
   function handlePointerMove(event) {
     if (!points.length) return;
@@ -69,96 +133,96 @@ function CpuChart({ readings, now }) {
     const { x } = position.matrixTransform(matrix.inverse());
     const nearest = points.reduce((best, point) =>
       Math.abs(point.x - x) < Math.abs(best.x - x) ? point : best);
-    setHoverTime(nearest.timestamp);
+    setHoverTime(nearest.end);
   }
 
   return (
-    <div className="cpu-history-chart">
-      <svg className="cpu-history-desktop-chart" viewBox="0 0 350 190" role="img" aria-label={`CPU utilization over the last ten minutes. ${description}`}
-        onPointerMove={handlePointerMove} onPointerLeave={() => setHoverTime(null)}>
-        <defs>
-          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
-            <stop offset="0%" stopColor="#ff98cd" stopOpacity="0.34" />
-            <stop offset="100%" stopColor="#ff98cd" stopOpacity="0.025" />
-          </linearGradient>
-        </defs>
-        {[0, 25, 50, 75, 100].map(value => {
-          const y = bottom - value / 100 * (bottom - top);
-          return <g key={value}>
-            <line x1={left} x2={right} y1={y} y2={y} className="cpu-history-grid" />
-            <text x={left - 8} y={y + 3} textAnchor="end" className="cpu-history-axis">{value}%</text>
-          </g>;
-        })}
-        {segments.map(segment => {
-          const first = segment[0], last = segment.at(-1);
-          const line = segment.map(p => `${p.x},${p.y}`).join(' ');
-          return <g key={first.timestamp}>
-            {segment.length > 1 && <>
-              <polygon points={`${first.x},${bottom} ${line} ${last.x},${bottom}`} fill={`url(#${gradientId})`} />
-              <polyline points={line} className="cpu-history-line" />
-            </>}
-            {segment.map(p => <circle key={p.timestamp} cx={p.x} cy={p.y} r="2.4" className="cpu-history-point" />)}
-          </g>;
-        })}
-        {active && <g>
-          {hovered && <line x1={active.x} x2={active.x} y1={top} y2={bottom} className="cpu-history-guide" />}
-          <circle cx={active.x} cy={active.y} r="7" className="cpu-history-halo" />
-          <circle cx={active.x} cy={active.y} r="4" className="cpu-history-active-point" />
-        </g>}
-        {!points.length && <text x={(left + right) / 2} y={(top + bottom) / 2} textAnchor="middle" className="cpu-history-axis">Waiting for readings</text>}
-        <text x={left} y="184" className="cpu-history-axis">10 min ago</text>
-        <text x={(left + right) / 2} y="184" textAnchor="middle" className="cpu-history-axis">5 min ago</text>
-        <text x={right} y="184" textAnchor="end" className="cpu-history-axis">Now</text>
-      </svg>
-      {/* Compact phone chart: same readings, same time window, no extra API requests. */}
-      <div className="cpu-history-mobile-chart">
-        <svg viewBox="0 0 310 76" role="img"
-          aria-label={`CPU utilization over the last ten minutes in this session. ${description}`}>
-          {[6, 38, 70].map(y => (
-            <line key={y} x1="5" x2="305" y1={y} y2={y} className="cpu-history-grid" />
-          ))}
-          {segments.map(segment => {
-            const compact = segment.map(p => ({
-              ...p,
-              x: 5 + (p.x - left) / (right - left) * 300,
-              y: 6 + (p.y - top) / (bottom - top) * 64,
-            }));
-            return (
-              <g key={segment[0].timestamp}>
-                {compact.length > 1 && (
-                  <polyline points={compact.map(p => `${p.x},${p.y}`).join(' ')}
-                    className="cpu-history-line" />
-                )}
-                {compact.map(p => (
-                  <circle key={p.timestamp} cx={p.x} cy={p.y}
-                    r={p.timestamp === latest?.timestamp ? 3.5 : 1.8}
-                    className="cpu-history-point" />
-                ))}
-              </g>
-            );
-          })}
-          {!points.length && (
-            <text x="155" y="41" textAnchor="middle" className="cpu-history-axis">
-              Waiting for readings
+    <svg viewBox={`0 0 ${width} ${height}`} role="img"
+      aria-label={`Electricity and CO₂ emissions per minute, last ten completed minutes. Independent vertical scales. ${description || 'No data available.'}`}
+      onPointerMove={handlePointerMove} onPointerLeave={() => setHoverTime(null)}>
+      <text x={left} y="10" textAnchor="end" className="server-history-axis energy">kWh</text>
+      <text x={right} y="10" className="server-history-axis emissions">g CO₂</text>
+      {(compact ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]).map(fraction => {
+        const y = bottom - fraction * (bottom - top);
+        return (
+          <g key={fraction}>
+            <line x1={left} x2={right} y1={y} y2={y} className="server-history-grid" />
+            <text x={left - 5} y={y + 3} textAnchor="end" className="server-history-axis energy">
+              {formatNumber(scales.energy_kwh * fraction)}
             </text>
-          )}
-        </svg>
-        <div className="cpu-history-mobile-caption">
-          <span>Last 10 min · This session</span>
-          <span>0–100%</span>
-        </div>
+            <text x={right + 5} y={y + 3} className="server-history-axis emissions">
+              {formatNumber(scales.co2_g * fraction)}
+            </text>
+          </g>
+        );
+      })}
+      {METRICS.map(metric => (
+        <g key={metric.key} className={`server-history-series ${metric.style}`}>
+          {splitSegments(points, metric.key).map(segment => (
+            <g key={segment[0].end}>
+              {segment.length > 1 && (
+                <polyline points={segment.map(point => `${point.x},${yPosition(point, metric.key)}`).join(' ')}
+                  className="server-history-line" />
+              )}
+              {segment.map(point => (
+                <circle key={point.end} cx={point.x} cy={yPosition(point, metric.key)}
+                  r={metric.style === 'energy' ? 2.8 : 1.7}
+                  className={`server-history-point ${point.coverage !== 1 ? 'is-partial' : ''}`} />
+              ))}
+            </g>
+          ))}
+        </g>
+      ))}
+      {active && <g>
+        {hovered && <line x1={active.x} x2={active.x} y1={top} y2={bottom} className="server-history-guide" />}
+        {METRICS.filter(metric => active[metric.key] != null).map(metric => (
+          <g key={metric.key} className={`server-history-series ${metric.style}`}>
+            <circle cx={active.x} cy={yPosition(active, metric.key)} r={metric.style === 'energy' ? 6 : 3.5}
+              className={`server-history-active-point ${active.coverage !== 1 ? 'is-partial' : ''}`} />
+          </g>
+        ))}
+      </g>}
+      {!points.some(hasData) && (
+        <text x={(left + right) / 2} y={(top + bottom) / 2} textAnchor="middle" className="server-history-axis">
+          No readings available
+        </text>
+      )}
+      {[0, 0.5, 1].map(fraction => (
+        <text key={fraction} x={left + fraction * (right - left)} y={height - 5}
+          textAnchor={fraction === 0 ? 'start' : fraction === 1 ? 'end' : 'middle'} className="server-history-axis">
+          {windowEnd == null ? '—' : timeFormat.format(windowEnd - HISTORY_WINDOW + fraction * HISTORY_WINDOW)}
+        </text>
+      ))}
+    </svg>
+  );
+}
+
+function ServerHistoryChart({ readings, windowEnd }) {
+  const [hoverTime, setHoverTime] = useState(null);
+  const scales = Object.fromEntries(METRICS.map(metric => [metric.key, axisMaximum(readings, metric.key)]));
+  const hovered = readings.find(reading => reading.end === hoverTime);
+  const active = hovered ?? readings.at(-1);
+  const plotProps = { readings, windowEnd, scales, hoverTime, setHoverTime };
+
+  return (
+    <div className="server-history-chart">
+      <div className="server-history-legend">
+        {METRICS.map(metric => (
+          <span key={metric.key} className={metric.style}>{metric.label}</span>
+        ))}
       </div>
-      <div className="cpu-history-inspection">
-        {active ? `${hovered ? 'Selected' : 'Latest'}: ${timeFormat.format(active.timestamp)} · ${percent(active.cpuUsage)}` : 'No readings in this window'}
+      <div className="server-history-desktop-chart"><HistoryPlot {...plotProps} /></div>
+      <div className="server-history-mobile-chart"><HistoryPlot {...plotProps} compact /></div>
+      <div className="server-history-inspection">
+        {active ? `${hovered ? 'Selected' : 'Latest'}: ${timeFormat.format(active.start)}–${timeFormat.format(active.end)} · ${METRICS.map(metric => formatReading(active[metric.key], metric.unit)).join(' · ')} · ${coverageLabel(active)}` : 'No readings in this window'}
       </div>
     </div>
   );
 }
 
 export default function LiveServerUsage() {
-  const [readings, setReadings] = useState([]);
+  const [history, setHistory] = useState(null);
   const [now, setNow] = useState(() => Date.now());
-  const [lastReading, setLastReading] = useState(null);
   const [status, setStatus] = useState('loading');
 
   useEffect(() => {
@@ -171,65 +235,82 @@ export default function LiveServerUsage() {
       controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
       try {
-        if (!API_URL) throw new Error('VITE_SERVER_CPU_API_URL is missing');
+        const url = new URL(API_URL, window.location.origin);
+        if (url.hostname === 'scrum.elnino.tech' && url.pathname.startsWith('/dashboard/api/co2/servers')) {
+          throw new Error('Configure your own backend endpoint, not the protected El Niño API');
+        }
         const response = await fetch(API_URL, { signal: controller.signal, cache: 'no-store' });
-        if (!response.ok) throw new Error(`CPU API returned HTTP ${response.status}`);
-        const payload = await response.json();
-        const receivedAt = Date.now();
-        const reading = parseReading(payload, receivedAt);
+        if (!response.ok) throw new Error(`Server usage API returned HTTP ${response.status}`);
+        const incoming = parseHistory(await response.json());
         if (!active) return;
-        if (!reading) throw new Error('No valid CPU reading returned');
-        setReadings(previous => mergeReadings(previous, [reading], receivedAt));
-        setLastReading(previous => !previous || reading.timestamp >= previous.timestamp ? reading : previous);
-        setNow(receivedAt);
+        setHistory(previous => !previous || incoming.generatedAt >= previous.generatedAt ? incoming : previous);
+        setNow(Date.now());
         setStatus('success');
       } catch (error) {
         if (!active) return;
-        const failedAt = Date.now();
-        setNow(failedAt);
-        setReadings(previous => mergeReadings(previous, [], failedAt));
+        setNow(Date.now());
         setStatus('error');
-        console.warn('CPU history refresh failed:', error.message);
+        console.warn('Server usage history refresh failed:', error.message);
       } finally {
         clearTimeout(timeout);
         if (active) timer = setTimeout(refresh, Math.max(0, REFRESH_INTERVAL - (Date.now() - startedAt)));
       }
     }
+
     refresh();
     return () => { active = false; clearTimeout(timer); controller?.abort(); };
   }, []);
 
-  const fresh = lastReading && now - lastReading.timestamp <= MAX_SAMPLE_GAP;
-  const live = status === 'success' && fresh;
-  const statusLabel = live ? 'LIVE' : status === 'loading' ? 'CONNECTING' : lastReading ? 'STALE' : 'UNAVAILABLE';
-  const average = readings.length ? readings.reduce((sum, p) => sum + p.cpuUsage, 0) / readings.length : null;
-  const peak = readings.length ? Math.max(...readings.map(p => p.cpuUsage)) : null;
+  const readings = history?.readings ?? [];
+  const latest = readings.at(-1);
+  const available = readings.some(hasData);
+  const fresh = history != null && now - history.generatedAt <= STALE_AFTER && history.generatedAt <= now + MINUTE;
+  const partial = available && (history.unavailable.length > 0 || readings.some(point =>
+    point.coverage !== 1 || METRICS.some(metric => point[metric.key] == null)));
+  const statusLabel = status === 'loading' ? 'CONNECTING'
+    : !available ? 'UNAVAILABLE'
+    : status === 'error' || !fresh ? 'STALE'
+    : partial ? 'PARTIAL' : 'LIVE';
 
   return (
-    <section className="live-server-usage cpu-history" aria-label="Server CPU monitoring">
-      <header className="cpu-history-header">
-        <div className="cpu-history-heading">
+    <section className="live-server-usage server-history" aria-label="Server electricity and CO₂ monitoring">
+      <header className="server-history-header">
+        <div className="server-history-heading">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-            <rect x="5" y="5" width="14" height="14" rx="2" /><rect x="9" y="9" width="6" height="6" rx="1" />
-            <path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3" />
+            <rect x="3" y="3" width="18" height="8" rx="2" /><rect x="3" y="13" width="18" height="8" rx="2" />
+            <path d="M7 7h.01M7 17h.01M11 7h6m-6 10h6" strokeLinecap="round" />
           </svg>
-          <div><h3>Server activity</h3><span>CPU utilization</span></div>
+          <div><h3>Server activity</h3></div>
         </div>
-        <span className={`cpu-history-status ${live ? 'is-live' : status === 'loading' ? 'is-loading' : 'is-stale'}`} role="status">{statusLabel}</span>
+        <span className={`server-history-status ${statusLabel === 'LIVE' ? 'is-live' : status === 'loading' ? 'is-loading' : 'is-stale'}`} role="status">{statusLabel}</span>
       </header>
-      <div className="cpu-history-summary">
-        <div><strong className="cpu-history-current">{percent(lastReading?.cpuUsage)}</strong><span>{live ? 'Current CPU usage' : 'Last CPU reading'}</span></div>
-        <div className="cpu-history-peak"><strong>{percent(peak)}</strong><span>10-minute peak</span></div>
+      <div className="server-history-summary">
+        {METRICS.map(metric => (
+          <div key={metric.key}>
+            <span>{metric.label}</span>
+            <strong className={`server-history-current ${metric.style}`}>{formatNumber(latest?.[metric.key])} <small>{metric.unit}</small></strong>
+            <span>{statusLabel === 'STALE' ? 'Last cached minute' : 'Latest results'}</span>
+          </div>
+        ))}
       </div>
-      <CpuChart readings={readings} now={now} />
-      <div className="cpu-history-stats">
-        <div><span>Average CPU</span><strong>{percent(average)}</strong></div>
-        <div><span>Refresh interval</span><strong>{REFRESH_INTERVAL / 1000}s</strong></div>
+      <ServerHistoryChart readings={readings} windowEnd={history?.windowEnd} />
+      <div className="server-history-stats">
+        {METRICS.map(metric => {
+          const values = readings.filter(point => point.coverage === 1 && point[metric.key] != null).map(point => point[metric.key]);
+          const average = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+          return (
+            <div key={metric.key}>
+              <span>{metric.label} · Average</span>
+              <strong className={metric.style}>{formatReading(average, metric.unit)}</strong>
+            </div>
+          );
+        })}
       </div>
-      {readings.length > 0 && now - readings[0].timestamp < HISTORY_WINDOW - MAX_SAMPLE_GAP && (
-        <p className="cpu-history-collection">Collecting readings in this browser. The graph fills over time.</p>
-      )}
-      {status === 'error' && <p className="cpu-history-warning">Refresh failed. {lastReading ? 'Showing available readings.' : 'No server data available.'}</p>}
+      <p className="server-history-collection">Last 10 min · Refreshes every 60s{history && ` · Updated ${dateTimeFormat.format(history.generatedAt)}`}</p>
+      {partial && <p className="server-history-warning">Some readings are incomplete or missing. Hollow points indicate incomplete or unknown coverage.{history.unavailable.length > 0 && ' One or more clusters are unavailable.'}</p>}
+      {status === 'error' && <p className="server-history-warning">Refresh failed. {available ? 'Showing the last cached history.' : 'No server data available.'}</p>}
+      {status === 'success' && !fresh && <p className="server-history-warning">The server response is out of date or its clock differs from this device.</p>}
+      {status === 'success' && !available && <p className="server-history-warning">No measurements are available in this ten-minute window.</p>}
     </section>
   );
 }

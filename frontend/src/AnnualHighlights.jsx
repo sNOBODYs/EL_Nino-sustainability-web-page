@@ -212,7 +212,7 @@ function AnnualHighlights() {
 
         const items = [
           { id: "total-emissions", title: "Total Emission", value: data.totalEmissionsTonnes, unit: "t CO₂e" },
-          { id: "digital-products", title: "Digital Products", value: data.digitalProducts, unit: "" },
+          { id: "digital-products", title: "Projects", value: data.digitalProducts, unit: "" },
           { id: "offices", title: "Offices", value: data.offices, unit: "" },
           { id: "green-energy", title: "Green Energy", value: data.greenEnergyPercent, unit: "%" },
         ];

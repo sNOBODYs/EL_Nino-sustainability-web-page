@@ -11,7 +11,6 @@ export const SECTIONS = [
   },
   {
     id: 'transport', number: '02', title: 'Transport', description: 'Business travel and electric vehicle charging.', fields: [
-      ['carElectricityKwh', 'Electric car charging / left for now', 'kWh', 'number'],
       ['carDistanceKm', 'Car distance travelled', 'km', 'number'],
       ['trainDistanceKm', 'Train distance travelled', 'passenger-km', 'number'],
       ['walkingCyclingDistanceKm', 'Walking / cycling distance', 'km', 'number'],
@@ -38,8 +37,21 @@ export const QUALITY_FIELDS = {
   offices: [['enschede', 'Enschede'], ['the-hague', 'The Hague'], ['bought-laptops', 'Purchased laptops']],
 };
 export const newId = () => globalThis.crypto?.randomUUID?.() || `local-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-export const newSupplier = () => ({ id: newId(), name: '', type: '', location: '', longitude: '', latitude: '', description: '', color: '#0c12be' });
-export const newFAQ = () => ({ id: newId(), question: '', answer: '' });
+export const newSupplier = () => ({
+  id: newId(),
+  name: '',
+  type: '',
+  location: '',
+  coordinates: '',
+  description: '',
+  color: '#0c12be'
+});
+export const newFAQ = () => ({
+  id: newId(),
+  question: '',
+  answer: ''
+});
+
 export function emptyReport(year) {
   return { year, revision: null, inputs: Object.fromEntries(SECTIONS.map(s => [s.id, Object.fromEntries(s.fields.map(([id]) => [id, '']))])), quality: Object.fromEntries(Object.entries(QUALITY_FIELDS).map(([group, fields]) => [group, Object.fromEntries(fields.map(([id]) => [id, '']))])), suppliers: [], faqs: [], notes: '' };
 }
@@ -51,7 +63,7 @@ export function fromApi(data, year) {
   for (const section of SECTIONS) for (const [id] of section.fields) report.inputs[section.id][id] = asInput(data.inputs[section.id]?.[id]);
   for (const [group, fields] of Object.entries(QUALITY_FIELDS)) for (const [id] of fields) report.quality[group][id] = data.quality?.[group]?.[id] ?? '';
   report.notes = typeof data.notes === 'string' ? data.notes : '';
-  report.suppliers = data.suppliers.map(s => ({ id: String(s.id), name: s.name ?? '', type: s.type ?? '', location: s.location ?? '', longitude: asInput(s.coordinates?.[0]), latitude: asInput(s.coordinates?.[1]), description: s.description ?? '', color: /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : '#0c12be' }));
+  report.suppliers = data.suppliers.map(s => ({ id: String(s.id), name: s.name ?? '', type: s.type ?? '', location: s.location ?? '', coordinates: formatCoordinates(s.coordinates), description: s.description ?? '', color: /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : '#0c12be' }));
   report.faqs = data.faqs.map(f => ({ id: String(f.id), question: f.question ?? '', answer: f.answer ?? '' }));
   return report;
 }
@@ -61,6 +73,52 @@ function numeric(value, label, { min = 0, max = Infinity, integer = false, requi
   if (!Number.isFinite(n) || n < min || n > max || (integer && !Number.isInteger(n))) throw new Error(`${label}: enter a valid ${integer ? 'whole ' : ''}number${Number.isFinite(max) ? ` between ${min} and ${max}` : ` of at least ${min}`}.`);
   return n;
 }
+// Convert API coordinates to dashboard format.
+function formatCoordinates(coordinates) {
+  if (
+    !Array.isArray(coordinates) ||
+    coordinates.length !== 2 ||
+    !coordinates.every(Number.isFinite)
+  ) {
+    return '';
+  }
+
+  const [longitude, latitude] = coordinates;
+
+  return `${latitude}, ${longitude}`;
+}
+
+function parseCoordinates(value, label) {
+  const parts = String(value)
+    .split(',')
+    .map(part => part.trim());
+
+  const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+
+  if (
+    parts.length !== 2 ||
+    !parts.every(part => decimal.test(part))
+  ) {
+    throw new Error(
+      `${label}: enter coordinates as latitude, longitude (e.g. 52.2215, 6.8958).`
+    );
+  }
+
+  const latitude = numeric(parts[0], `${label} latitude`, {
+    min: -85.051129,
+    max: 85.051129,
+    required: true
+  });
+
+  const longitude = numeric(parts[1], `${label} longitude`, {
+    min: -180,
+    max: 180,
+    required: true
+  });
+
+  return [longitude, latitude];
+}
+
 export function toApi(report) {
   const inputs = {};
   for (const s of SECTIONS) {
@@ -71,7 +129,17 @@ export function toApi(report) {
   const suppliers = report.suppliers.map((s, i) => {
     if (!s.name.trim() || !s.location.trim()) throw new Error(`Supplier ${i + 1}: name and location are required.`);
     if (!/^#[0-9a-f]{6}$/i.test(s.color)) throw new Error(`Supplier ${i + 1}: invalid marker colour.`);
-    return { id: s.id, name: s.name.trim(), type: s.type.trim(), location: s.location.trim(), coordinates: [numeric(s.longitude, `Supplier ${i + 1} longitude`, { min: -180, max: 180, required: true }), numeric(s.latitude, `Supplier ${i + 1} latitude`, { min: -85.051129, max: 85.051129, required: true })], description: s.description.trim(), color: s.color };
+    return {
+      id: s.id,
+      name: s.name.trim(),
+      type: s.type.trim(),
+      location: s.location.trim(),
+      coordinates: parseCoordinates(
+        s.coordinates,
+        `Supplier ${i + 1}`
+      ),
+      description: s.description.trim(), color: s.color
+    };
   });
   const faqs = report.faqs.map((f, i) => {
     if (!f.question.trim() || !f.answer.trim()) throw new Error(`FAQ ${i + 1}: question and answer are required.`);
