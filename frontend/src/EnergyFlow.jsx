@@ -142,9 +142,9 @@ const COMPARISON_ITEMS = [
     id: 'homeDays',
     icon: 'home',
     unit: 'households',
-    title: 'Dutch household electricity consumption',
-    detail: 'Annual electricity consumption of an average Dutch household (4 people)',
-    decimals: 0,
+    title: 'Household carbon footprint',
+    detail: 'Annual carbon footprint of an average Dutch household (4 people)',
+    decimals: 1,
   },
 ];
 

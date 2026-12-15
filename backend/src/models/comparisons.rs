@@ -28,18 +28,17 @@ pub struct Comparison {
     pub flights: f64,
     pub laptops: u32,
     pub car_trips: u32,
-    pub home_days: u32,
+    pub home_days: f64,
 }
 
 impl Comparison {
     pub fn from_kg(kg: f64, f: &ComparisonFactors) -> Self {
-        let kg_per_home_day = f.household_year / 365.0;
         Self {
             trees: (kg / f.tree_year).round() as u32,
             flights: ((kg / f.flight) * 10.0).round() / 10.0,
             laptops: (kg / f.laptop).round() as u32,
             car_trips: (kg / f.car_trip).round() as u32,
-            home_days: (kg / kg_per_home_day).round() as u32,
+            home_days: ((kg / f.household_year) * 10.0).round() / 10.0,
         }
     }
 }
