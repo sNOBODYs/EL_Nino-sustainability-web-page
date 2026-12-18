@@ -37,8 +37,6 @@ export const EMISSION_CATEGORIES = [
   },
 ];
 
-// ILLUSTRATIVE VALUES ONLY: not actual El Niño emissions.
-// The shape is the same as the JSON expected from the backend endpoint.
 export const DEMO_EMISSIONS = {
   year: 2026,
   unit: 'kg CO₂e',
@@ -49,10 +47,6 @@ export const DEMO_EMISSIONS = {
   },
 };
 
-/**
- * Validate/normalize a backend response. Missing readings remain null (unknown),
- * NOT zero. This avoids showing missing calculations as zero emissions.
- */
 export function normalizeEmissions(input, year) {
   if (!input || typeof input !== 'object' || !input.categories || typeof input.categories !== 'object') {
     throw new Error('Invalid emissions API response: expected a categories object.');
@@ -82,12 +76,6 @@ export function normalizeEmissions(input, year) {
   };
 }
 
-/**
- * With no VITE_EMISSIONS_API_URL: use demo data with NO network request.
- * Later configure VITE_EMISSIONS_API_URL=/api/emissions to enable the live API.
- *
- * The browser never accesses SQL: only a server endpoint that queries SQL.
- */
 export async function loadEmissions(year, signal) {
   const configuredEndpoint = import.meta.env.VITE_EMISSIONS_API_URL?.trim();
   if (!configuredEndpoint) {

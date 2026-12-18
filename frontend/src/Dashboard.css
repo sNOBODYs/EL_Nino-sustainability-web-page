@@ -325,7 +325,6 @@
     border: 0;
 }
 
-/* Accommodate the additional navigation item without changing the mobile menu. */
 @media (min-width:771px) and (max-width:1450px) {
     .sustainability-page .nav ul {
         gap: clamp(6px, 1vw, 18px);

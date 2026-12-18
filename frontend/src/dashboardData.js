@@ -19,8 +19,10 @@ export const SECTIONS = [
   {
     id: 'digital', number: '03', title: 'Digital systems', description: 'AI, servers and cloud infrastructure.', fields: [
       ['aiTokens', 'AI tokens used', 'tokens', 'number'],
-      ['serverElectricityKwh', 'Server electricity consumption', 'kWh', 'number'],
       ['cloudElectricityKwh', 'Cloud electricity consumption', 'kWh', 'number'],
+      ['serverElectricityKwh', 'Hetzner server electricity consumption', 'kWh', 'number'],
+      ['serverElectricityKwh', 'SV11 server electricity consumption', 'kWh', 'number'],
+      ['serverElectricityKwh', 'Hypernode server electricity consumption', 'kWh', 'number'],
     ]
   },
   {
@@ -73,7 +75,7 @@ function numeric(value, label, { min = 0, max = Infinity, integer = false, requi
   if (!Number.isFinite(n) || n < min || n > max || (integer && !Number.isInteger(n))) throw new Error(`${label}: enter a valid ${integer ? 'whole ' : ''}number${Number.isFinite(max) ? ` between ${min} and ${max}` : ` of at least ${min}`}.`);
   return n;
 }
-// Convert API coordinates to dashboard format.
+
 function formatCoordinates(coordinates) {
   if (
     !Array.isArray(coordinates) ||

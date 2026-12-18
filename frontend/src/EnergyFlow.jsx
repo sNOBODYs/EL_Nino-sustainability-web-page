@@ -98,7 +98,6 @@ function AnimatedBarChart({ category, values, year }) {
   );
 }
 
-// In API = VITE_COMPARISONS_API_URL.
 const DEMO_COMPARISONS = [
   { trees: 78, flights: 13.4, trainTrips: 288, carTrips: 149, homeDays: 480 },
   { trees: 46, flights: 7.8, trainTrips: 162, carTrips: 85, homeDays: 275 },
@@ -333,8 +332,6 @@ export default function EnergyFlow() {
   const hasMissing = activeCategory.metrics.some((metric) => activeValues[metric.id] == null);
   const hasAny = activeCategory.metrics.some((metric) => activeValues[metric.id] != null);
   const measuredTotal = hasAny ? sumMetrics(activeValues) : null;
-  // Comparison values NEVER come from the emissions endpoint.
-  // Missing comparison API values are shown as '—', not fake defaults.
   const categoryIndex = EMISSION_CATEGORIES.findIndex((category) => category.id === activeCategory.id);
   const backendComparisons = apiComparisons?.[activeCategory.id];
   const hasBackendComparison = backendComparisons != null &&
@@ -384,7 +381,6 @@ export default function EnergyFlow() {
           <div className="ef-chart-card" id="ef-panel" role="tabpanel" aria-labelledby={`ef-tab-${activeId}`} tabIndex={0}>
             <div className="ef-card-header">
               <div className="ef-card-title">
-                <span className="ef-data-badge"><span className="ef-data-dot" />{source === 'live' ? 'LIVE API DATA' : source === 'loading' ? 'LOADING DATA' : source === 'error' ? 'API UNAVAILABLE' : 'ILLUSTRATIVE DATA'}</span>
                 <h3 key={activeCategory.id}>{activeCategory.name}</h3>
                 <p>{activeCategory.explanation}</p>
               </div>
